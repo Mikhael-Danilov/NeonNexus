@@ -64,3 +64,35 @@ Remaining OK-side (needs apiok.ru access):
 Probe gotcha that cost time: the get_item/chargeable signature base is the
 key-sorted `k=v` CONCATENATION WITHOUT `&` separators — hashing the query
 string (with `&`) produces a valid-looking but rejected signature.
+
+## RuStore (2026-11-19)
+
+App created on console.rustore.ru (same account as Remixed Dungeon / the
+quiz): **app id 2063791464** «Neon Nexus», version draft **2064964933**
+(1.0.3 / versionCode 1003), all five wizard steps filled and valid, saved as
+**Draft — NOT submitted for moderation** (manual step, same convention as the
+quiz draft 2063791434/2064964848; do not touch the two Humanteq apps).
+
+- APK built by the new `.github/workflows/rustore-build.yml` (workflow_dispatch
+  versionCode/versionName inputs): decodes `ANDROID_KEYSTORE_BASE64` on the
+  runner, builds assembleRelease, uploads only the signed APK as an artifact
+  (repo is public — the keystore must never land in an artifact; local
+  `my-upload-key.jks` is gone from the machine, the secrets are the only
+  copy). Verified with aapt2/apksigner: com.nyrds.neonnexus 1003/1.0.3,
+  minSdk 24, targetSdk 36, «CN=Neon Nexus Upload Key».
+- RuStore AAB uploads demand the app signing key upload → always upload the
+  signed APK (quiz-proven).
+- Listing texts: `deploy/listing-rustore-ru.md` (short ≤80, full ≤4000, tags,
+  moderator comment ≤180 — all within limits). Screenshots: the EN
+  `vk-catalog/mobile-*.png` 1080×1920 (the Android flavor is English-only;
+  RU exists only behind the VK `?vk_app_id` gate), icon `store-assets/
+  icon_512.png`.
+- Console upload recipe = quiz memory «rustore-console-recipe»: no adapter,
+  `opencli browser rustore …` session; file uploads go through daemon POST
+  /command action=exec with base64 chunks ≤850 KB (CSP kills cross-origin
+  fetch, DOM.setFileInputFiles not allowlisted). New gotchas hit this time:
+  bypass the env http_proxy for 127.0.0.1 (`curl --noproxy '*'` / a no-proxy
+  urllib opener) and keep every command `id` unique per run (the daemon
+  journals by id and REPLAYS the old result on collision — a reused final id
+  silently "succeeded" without doing anything); File inputs need the right
+  MIME on the constructed File (icon with the APK mime failed validation).

@@ -90,3 +90,15 @@ https://ru.nyrds.net/neon-nexus/privacy.html
 versionCode 1003, versionName 1.0.3 (продолжение Play-схемы 1000+N; Play на
 1.0.2/1002, следующий Play CI даст ≥1008 — коллизии нет). Подписано
 release-ключом из секретов Actions workflow'ом rustore-build.yml.
+
+## Консоль (заполнено 2026-11-19)
+
+Приложение создано: **console app id 2063791464** («Neon Nexus», Universal,
+Free); драфт версии **2064964933** (1.0.3/1003, APK app-release.apk, статус
+Draft) — **НЕ подан на модерацию**, подача вручную (та же схема, что у
+«Скрытого смысла»: app 2063791434, драфт 2064964848). Все 5 шагов валидны:
+Files (APK + комментарий модератору 163 зн.), Technical details (Data Types
+0/38, интеграции пусты), Information (имя Neon Nexus, тип Game, Аркады, 6+,
+теги Space/SHMUP/Offline/Singleplayer, короткое 70 зн., полное 1200 зн.,
+сайт), Media (иконка 512 + 4 скриншота 1080×1920, 4/10), Publishing options
+(«Automatically right after approval», дефолт).
