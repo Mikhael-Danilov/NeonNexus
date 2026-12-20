@@ -65,8 +65,12 @@ const CONFIG = {
     TURRET_TURN_SPEED: 0.05, MAX_TURRETS: 6, MAX_ZOOM_MULTIPLIER: 8, 
     POWERUP_MAGNET_RANGE: 6.0, POWERUP_PICKUP_RANGE: 1.0,
     POWERUP_LIFE: 180, POWERUP_DURATION_MULTIPLIER: 300, POWERUP_DURATION_OVERDRIVE: 180,
-    BLINK_COOLDOWN: 1800 
+    BLINK_COOLDOWN: 1800
 };
+
+// Run difficulties: the only difference is how many turrets the mothership
+// starts with (more are earned through turret powerups).
+const DIFFICULTIES = { normal: { startTurrets: 1 }, hard: { startTurrets: 0 } };
 
 const WEAPONS = {
     pulse: { cooldown: 15, color: 0xffff00, size: 0.3, speed: 1.0, unlockKills: 0 },
@@ -82,6 +86,22 @@ const gameState = {
     unlockedWeapons: new Set(['pulse']), mode: 'auto', autoAction: 'move', currentWeapon: 'pulse', fireCooldown: 0,
     shield: false, multiplierTimer: 0, overdriveTimer: 0, mothershipHealth: CONFIG.MOTHERSHIP_MAX_HP,
     userZoom: 1.0,
+    // Run setup, picked on the start screen and remembered. Without a
+    // mothership every enemy hunts the player and only the player's death
+    // ends the run.
+    difficulty: 'normal', hasMothership: true,
 };
+
+function loadSetup() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('neonNexusSetup')) || {};
+        if (DIFFICULTIES[saved.difficulty]) gameState.difficulty = saved.difficulty;
+        if (typeof saved.mothership === 'boolean') gameState.hasMothership = saved.mothership;
+    } catch (e) {}
+}
+function saveSetup() {
+    try { localStorage.setItem('neonNexusSetup', JSON.stringify({ difficulty: gameState.difficulty, mothership: gameState.hasMothership })); } catch (e) {}
+}
+loadSetup();
 
 // ============================================

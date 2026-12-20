@@ -104,6 +104,7 @@ function updatePlayerSystem() {
 }
 
 function updateMothershipSystem() {
+    if (!gameState.hasMothership) return;
     mOuterRing.rotation.z += 0.0025; mMidRing.rotation.z -= 0.004;
     const pulse = 1 + Math.sin(frameCount * 0.05) * 0.03;
     mCore.scale.setScalar(pulse); mGlow.scale.setScalar(pulse * 1.2);
@@ -143,7 +144,7 @@ function updateEnemySystem() {
             if (distToPlayer < 10 && data.targetType !== 'player') {
                 data.targetType = 'player';
                 e.TargetIndicator.mesh.material.color.setHex(0xff0044); 
-            } else if (distToBase < distToPlayer && Math.random() < 0.3) {
+            } else if (gameState.hasMothership && distToBase < distToPlayer && Math.random() < 0.3) {
                 data.targetType = 'mothership';
                 e.TargetIndicator.mesh.material.color.setHex(0xff8800); 
             }
@@ -335,24 +336,26 @@ function updateCollisionSystem() {
         }
     });
 
-    const nearbyBase = grid.query(0, 0, CONFIG.MOTHERSHIP_SIZE + 2);
-    nearbyBase.forEach(potential => {
-        if (potential.Enemy && potential.active) {
-            const dist = Math.hypot(potential.Position.x, potential.Position.y);
-            if (dist < CONFIG.MOTHERSHIP_SIZE) {
-                damageMothership(potential.Enemy.type === 'tank' ? 100 : 50);
-                createExplosion(potential.Position.x, potential.Position.y, 0xff8800, 15);
-                EntityManager.removeEntity(potential);
+    if (gameState.hasMothership) {
+        const nearbyBase = grid.query(0, 0, CONFIG.MOTHERSHIP_SIZE + 2);
+        nearbyBase.forEach(potential => {
+            if (potential.Enemy && potential.active) {
+                const dist = Math.hypot(potential.Position.x, potential.Position.y);
+                if (dist < CONFIG.MOTHERSHIP_SIZE) {
+                    damageMothership(potential.Enemy.type === 'tank' ? 100 : 50);
+                    createExplosion(potential.Position.x, potential.Position.y, 0xff8800, 15);
+                    EntityManager.removeEntity(potential);
+                }
+            } else if (potential.Bullet && potential.Bullet.type === 'enemy' && potential.active) {
+                const dist = Math.hypot(potential.Position.x, potential.Position.y);
+                if (dist < CONFIG.MOTHERSHIP_SIZE) {
+                    damageMothership(10);
+                    createExplosion(potential.Position.x, potential.Position.y, 0xff8800, 5);
+                    EntityManager.removeEntity(potential);
+                }
             }
-        } else if (potential.Bullet && potential.Bullet.type === 'enemy' && potential.active) {
-            const dist = Math.hypot(potential.Position.x, potential.Position.y);
-            if (dist < CONFIG.MOTHERSHIP_SIZE) {
-                damageMothership(10);
-                createExplosion(potential.Position.x, potential.Position.y, 0xff8800, 5);
-                EntityManager.removeEntity(potential);
-            }
-        }
-    });
+        });
+    }
 
     const powerups = EntityManager.getEntitiesWith('Powerup', 'Position');
     powerups.forEach(p => {

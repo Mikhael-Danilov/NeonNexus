@@ -117,6 +117,20 @@
         }
         #start-sound-button:hover { transform: scale(1.08); box-shadow: 0 0 16px rgba(0, 255, 255, 0.7); }
 
+        /* Run setup shares the sound button's row: on a 568x320 phone the start
+           screen has ~15px of height to spare, so this must not add a row. */
+        #setup-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
+        .setup-group { display: flex; align-items: center; gap: 6px; }
+        .setup-label { color: #00ffff; font-weight: bold; font-size: 0.7rem; letter-spacing: 1px; text-shadow: 0 0 6px #00ffff; white-space: nowrap; }
+        .setup-options { display: flex; border: 1px solid rgba(0, 255, 255, 0.5); background: rgba(5, 15, 25, 0.8); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+        .setup-btn {
+            padding: 4px 9px; font-family: 'Share Tech Mono', 'VT323', 'Play', 'Courier New', monospace; font-weight: bold;
+            font-size: 0.7rem; letter-spacing: 1px; color: #8899aa; background: transparent; border: none;
+            cursor: pointer; touch-action: manipulation; white-space: nowrap;
+        }
+        .setup-btn.active { color: #000; background: #00ffff; }
+        #setup-row #start-sound-button { width: 30px; height: 30px; margin-top: 0; font-size: 0.95rem; flex-shrink: 0; }
+
         #noads-button {
             margin-top: 14px;
             padding: 7px 20px; font-size: 0.85rem; font-family: 'Share Tech Mono', 'VT323', 'Play', 'Courier New', monospace;
@@ -361,7 +375,23 @@
     <div id="start-screen">
         <div id="start-title">NEON NEXUS<br>DEFEND THE MOTHERSHIP</div>
         <button id="start-button">START GAME</button>
-        <button id="start-sound-button" class="sound-toggle">🔊</button>
+        <div id="setup-row">
+            <div class="setup-group">
+                <span class="setup-label" id="setup-label-difficulty">DIFFICULTY</span>
+                <div class="setup-options">
+                    <button class="setup-btn active" data-difficulty="normal">NORMAL</button>
+                    <button class="setup-btn" data-difficulty="hard">HARD</button>
+                </div>
+            </div>
+            <div class="setup-group">
+                <span class="setup-label" id="setup-label-mothership">MOTHERSHIP</span>
+                <div class="setup-options">
+                    <button class="setup-btn active" data-mothership="1">DEFEND</button>
+                    <button class="setup-btn" data-mothership="0">SOLO</button>
+                </div>
+            </div>
+            <button id="start-sound-button" class="sound-toggle">🔊</button>
+        </div>
         <button id="noads-button" style="display:none">✕ DISABLE ADS</button>
         <div id="start-instructions">
             <div class="inst-row"><span class="inst-tag">TAP / DRAG</span> <span class="inst-desc">AUTO MOVE OR SHOOT</span></div>
@@ -451,15 +481,16 @@
     <script src="js/vk-bridge.min.js"></script>
 
 
-    <script src="js/engine.js?v=18"></script>
-    <script src="js/graphics.js?v=18"></script>
-    <script src="js/audio.js?v=18"></script>
-    <script src="js/input.js?v=18"></script>
-    <script src="js/entities.js?v=18"></script>
-    <script src="js/systems.js?v=18"></script>
-    <script src="js/vk.js?v=18"></script>
-    <script src="js/ui.js?v=18"></script>
-    <script src="js/main.js?v=18"></script>
+    <script src="js/engine.js?v=21"></script>
+    <script src="js/graphics.js?v=21"></script>
+    <script src="js/audio.js?v=21"></script>
+    <script src="js/music.js?v=21"></script>
+    <script src="js/input.js?v=21"></script>
+    <script src="js/entities.js?v=21"></script>
+    <script src="js/systems.js?v=21"></script>
+    <script src="js/vk.js?v=21"></script>
+    <script src="js/ui.js?v=21"></script>
+    <script src="js/main.js?v=21"></script>
 
 </body>
 </html>

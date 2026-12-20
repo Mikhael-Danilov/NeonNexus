@@ -10,6 +10,10 @@ function animate() {
         return;
     }
 
+    // Outside the pause gate: the music polls even while the info modal is up, so it can duck.
+    // Guarded — a missing music.js must never take the game loop down with it.
+    if (typeof Music !== 'undefined') Music.update();
+
     if (!gameState.isGameOver && !gameState.isPaused) {
         frameCount++;
         if (frameCount % Math.max(10, CONFIG.ENEMY_SPAWN_RATE - Math.floor(gameState.difficultyMultiplier * 5)) === 0) {
@@ -61,6 +65,7 @@ async function initializeGame() {
                 if (gameState.totalKills >= WEAPONS[weaponKey].unlockKills) gameState.unlockedWeapons.add(weaponKey);
             });
         }
+        applySetup();
         updateModeVisuals(); updateWeaponUI(); updateHighScoreUI(); updateUI(); updateMothershipUI();
 
         // VK mini-app layer: wire the noads button, then merge cloud progress
@@ -89,6 +94,7 @@ startButton.addEventListener('click', () => {
     startScreen.classList.remove('show');
     SFX.respawn();
     initAudio();
+    if (typeof Music !== 'undefined') Music.start();
 });
 
 playAgainButton.addEventListener('click', () => {
@@ -105,6 +111,16 @@ function updateSoundButtons() {
     document.querySelectorAll('.sound-toggle').forEach(b => { b.textContent = icon; });
 }
 document.querySelectorAll('.sound-toggle').forEach(b => b.addEventListener('click', toggleSound));
+
+// ---------------- run setup: difficulty + mothership (start screen only, remembered) ----------------
+document.querySelectorAll('[data-difficulty]').forEach(b => b.addEventListener('click', () => {
+    if (gameStarted) return;
+    gameState.difficulty = b.dataset.difficulty; saveSetup(); applySetup();
+}));
+document.querySelectorAll('[data-mothership]').forEach(b => b.addEventListener('click', () => {
+    if (gameStarted) return;
+    gameState.hasMothership = b.dataset.mothership === '1'; saveSetup(); applySetup();
+}));
 
 // ---------------- in-run menu exit (two-tap confirm, like the quiz's ⌂ pill) ----------------
 const menuButton = document.getElementById('menu-button');

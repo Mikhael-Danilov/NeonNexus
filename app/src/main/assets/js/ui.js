@@ -61,6 +61,7 @@ function setPowerupTimer(id, fraction) {
     if (el) el.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
 }
 function updateMothershipUI() {
+    if (!gameState.hasMothership) return;
     const bar = document.getElementById('mothership-health-bar');
     const percent = Math.max(0, (gameState.mothershipHealth / CONFIG.MOTHERSHIP_MAX_HP) * 100);
 
@@ -81,6 +82,30 @@ function updateMothershipUI() {
     const container = document.getElementById('mothership-bar-container');
     if (percent < 25) container.classList.add('critical');
     else container.classList.remove('critical');
+}
+
+// ---- run setup: difficulty + mothership, picked on the start screen ----
+// Rebuilds the pre-run world to match the choice, so it is safe to call again
+// every time the player switches (the selectors are gone once a run starts).
+function applySetup() {
+    const want = gameState.hasMothership ? DIFFICULTIES[gameState.difficulty].startTurrets : 0;
+    while (turrets.length > want) mothershipGroup.remove(turrets.pop().mesh);
+    while (turrets.length < want) addTurret();
+    mothershipGroup.visible = gameState.hasMothership;
+    document.getElementById('mothership-ui').style.display = gameState.hasMothership ? '' : 'none';
+    document.getElementById('start-title').innerHTML = gameState.hasMothership ? T('NEON NEXUS<br>DEFEND THE MOTHERSHIP') : T('NEON NEXUS<br>NO MOTHERSHIP');
+
+    const DIFFICULTY_NAME = { normal: 'NORMAL', hard: 'HARD' };
+    document.getElementById('setup-label-difficulty').textContent = T('DIFFICULTY');
+    document.getElementById('setup-label-mothership').textContent = T('MOTHERSHIP');
+    document.querySelectorAll('[data-difficulty]').forEach(b => {
+        b.textContent = T(DIFFICULTY_NAME[b.dataset.difficulty]);
+        b.classList.toggle('active', b.dataset.difficulty === gameState.difficulty);
+    });
+    document.querySelectorAll('[data-mothership]').forEach(b => {
+        b.textContent = T(b.dataset.mothership === '1' ? 'DEFEND' : 'SOLO');
+        b.classList.toggle('active', (b.dataset.mothership === '1') === gameState.hasMothership);
+    });
 }
 
 function toggleMode() {
@@ -140,9 +165,11 @@ function hitPlayer() {
 }
 function gameOver(isMothershipDead) {
     SFX.playerHit();
+    if (typeof Music !== 'undefined') Music.onGameOver(isMothershipDead);
     gameState.isGameOver = true;
     addHighScore(gameState.score);
-    if (window.VKSync) { VKSync.submitScore(gameState.score); VKSync.pushNow(); VKSync.maybeInterstitial(); }
+    // Solo runs play by different rules — keep them off the global board.
+    if (window.VKSync) { if (gameState.hasMothership) VKSync.submitScore(gameState.score); VKSync.pushNow(); VKSync.maybeInterstitial(); }
     
     const gameOverText = document.getElementById('game-over-text');
     if (isMothershipDead) {
