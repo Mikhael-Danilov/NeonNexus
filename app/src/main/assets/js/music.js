@@ -1,5 +1,13 @@
-// MUSIC ENGINE v3 (Situation-aware chiptune + CC0 screen loops)
+// MUSIC ENGINE v4 (Situation-aware chiptune + CC0 screen loops)
 // ============================================
+// Scenes (v4, opt-in): horizontal re-sequencing on top of the intensity layers.
+// The harmony itself follows the run — 'intro' (bright relative-major opening,
+// until the run first escalates or after 2 passes), 'battle' (the form below),
+// 'critical' (dark re-harmonisation while intensity is 4, held through the
+// cool-down so it can't flip on every poll) and the boss stomp. Section changes
+// land on bar lines behind the same snare fill as an up-shift; boss entries cut
+// in immediately. ?music=v4 enables all of it (default is the v3 single form);
+// ?scene=intro,critical narrows it to the listed sections.
 // Gameplay: generative 8-bar chiptune. Harmony runs an A/B form
 // (A: Am–F–C–G, B: Am–G–F–E) or a boss "stomp" (Am–F–G–E, 2 bars each) while a
 // dreadnought lives; a square lead plays written melodies on top of the arp.
@@ -26,6 +34,10 @@ const Music = (function () {
     let pendingLevel = 0;     // confirmed level, applied on the next bar line
     let bossActive = false;   // dreadnought on field → boss stomp harmony
     let lastBoss = false;     // boss flag seen on the previous step (entry accent)
+    let section = 'battle';   // harmony in use: 'intro' | 'battle' | 'critical' | 'boss'
+    let pendingSection = '';  // confirmed section, applied on the next bar line
+    let secTarget = '', secCount = 0; // section hysteresis (polls)
+    let curStep = 0;           // step index being scheduled (0..127), for bar-aware decisions
     let formPass = 0;         // completed trips through the 8-bar form
     const stats = { fills: 0, accents: 0 }; // arrangement events, for _state()
     let lastEval = 0;
@@ -34,6 +46,15 @@ const Music = (function () {
     let seqPlay = null, seqDefeat = null;
 
     const LEGACY_ARR = /(?:\?|&)music=v2(?:&|$)/.test(location.search);
+
+    // Scene sections: off unless asked for (?music=v4); ?scene= lists the ones
+    // to use, so each can be auditioned on its own.
+    const OPT = new URLSearchParams(location.search);
+    const SCENES = OPT.get('music') === 'v4';
+    const SCENE_SET = SCENES ? new Set((OPT.get('scene') || 'intro,critical').split(',')) : new Set();
+    const HAS_INTRO = SCENE_SET.has('intro'), HAS_CRITICAL = SCENE_SET.has('critical');
+    const INTRO_MIN_PASSES = 1, INTRO_PASSES = 2; // opening: ≥1 form, hands off once fully through INTRO_PASSES
+    const CRITICAL_HOLD = 8;    // polls (≈2s) the run must stay calm before leaving 'critical'
 
     const LEVEL_BPM = { 1: 112, 2: 120, 3: 128, 4: 136 };
     const MASTER_DB = -2;          // music bus level; limiter below catches layer-stack peaks
@@ -45,11 +66,17 @@ const Music = (function () {
         C:  { bass: 48, arp: [55, 60, 64, 67] },
         G:  { bass: 43, arp: [55, 59, 62, 67] },
         E:  { bass: 40, arp: [56, 59, 64, 68] }, // dominant — B-section pull
+        Dm: { bass: 38, arp: [57, 62, 65, 69] },
+        Bb: { bass: 46, arp: [58, 62, 65, 70] }, // Neapolitan — critical-section danger cue
     };
     // 8-bar forms: normal play ends on the E dominant so the loop breathes;
     // the boss stomp holds chords 2 bars for a heavier, darker tread.
     const FORM_NORMAL = ['Am', 'F', 'C', 'G', 'Am', 'G', 'F', 'E'];
     const FORM_BOSS = ['Am', 'Am', 'F', 'F', 'G', 'G', 'E', 'E'];
+    // Scenes: the opening lives in the relative major and ends on its dominant;
+    // critical runs i–iv–V with a bII stab and parks on the dominant.
+    const FORM_INTRO = ['C', 'G', 'Am', 'F', 'C', 'G', 'F', 'G'];
+    const FORM_CRITICAL = ['Am', 'Dm', 'E', 'Am', 'F', 'Bb', 'E', 'E'];
     const ARP_PATTERN = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 3, 2, 1, 0];
     const ARP_MIRROR = ARP_PATTERN.slice().reverse(); // answering passes: same chord tones, other contour
     // Lead melodies: sparse {step: midi} over each 4-bar half, plus a 2-bar
@@ -57,7 +84,13 @@ const Music = (function () {
     const LEAD_A_RAW = { 0: 76, 4: 72, 8: 69, 12: 71, 14: 72, 16: 74, 18: 72, 24: 69, 32: 76, 36: 79, 40: 76, 44: 74, 48: 74, 50: 71, 56: 67, 62: 71 };
     const LEAD_B_RAW = { 0: 69, 4: 72, 8: 76, 12: 81, 16: 79, 20: 74, 24: 71, 28: 74, 32: 72, 34: 74, 36: 76, 40: 77, 44: 76, 48: 71, 52: 68, 56: 64 };
     const LEAD_BOSS_RAW = { 0: 69, 2: 69, 4: 68, 6: 69, 8: 72, 12: 71, 16: 69, 18: 67, 20: 68, 24: 64, 30: 68 };
-    let chordData = {}, LEAD_A, LEAD_B, LEAD_BOSS;
+    // Scene leads, same 64-step (4-bar) maps as A/B.
+    const LEAD_INTRO_A_RAW = { 0: 76, 6: 74, 8: 72, 16: 74, 20: 71, 24: 67, 28: 69, 32: 72, 36: 69, 40: 72, 44: 76, 48: 77, 52: 76, 56: 74, 60: 72 };
+    const LEAD_INTRO_B_RAW = { 0: 74, 4: 76, 8: 79, 16: 79, 20: 76, 24: 74, 28: 71, 32: 72, 34: 74, 36: 76, 40: 77, 44: 76, 48: 74, 52: 71, 56: 74, 58: 71, 60: 67 };
+    // Critical: alarm-like repeated notes, answered by a siren slide into the dominant.
+    const LEAD_CRITICAL_A_RAW = { 0: 81, 4: 84, 8: 81, 12: 77, 16: 74, 20: 77, 24: 74, 28: 77, 32: 80, 36: 83, 40: 80, 44: 80, 48: 81, 52: 84, 56: 81, 60: 77 };
+    const LEAD_CRITICAL_B_RAW = { 0: 84, 4: 81, 8: 77, 12: 81, 16: 82, 20: 77, 24: 74, 28: 70, 32: 80, 34: 80, 36: 83, 40: 80, 44: 76, 48: 80, 52: 80, 56: 83, 58: 81, 60: 80, 62: 76 };
+    let chordData = {}, LEAD_A, LEAD_B, LEAD_BOSS, LEAD_INTRO, LEAD_CRITICAL;
 
     // ---- CC0 screen loops (<audio> elements, independent of Tone) ----
     const CC_TRACKS = !/(?:\?|&)ccmusic=0/.test(location.search);
@@ -185,6 +218,8 @@ const Music = (function () {
         LEAD_A = prepLead(LEAD_A_RAW);
         LEAD_B = prepLead(LEAD_B_RAW);
         LEAD_BOSS = prepLead(LEAD_BOSS_RAW);
+        LEAD_INTRO = { A: prepLead(LEAD_INTRO_A_RAW), B: prepLead(LEAD_INTRO_B_RAW) };
+        LEAD_CRITICAL = { A: prepLead(LEAD_CRITICAL_A_RAW), B: prepLead(LEAD_CRITICAL_B_RAW) };
     }
 
     // ---- Situation assessment (cheap reads only, ~4x/sec) ----
@@ -206,6 +241,19 @@ const Music = (function () {
         return lvl;
     }
 
+    // Which harmony the run calls for. The opening is one-way: once left, a
+    // calm moment brings back 'battle', never 'intro'. Its time limit is
+    // decided a bar early, so the hand-off lands on bar 0 of the form rather
+    // than a bar after the boundary.
+    function computeTargetSection(lvl) {
+        if (bossActive) return 'boss';
+        if (section === 'intro') {
+            const through = formPass + (curStep >= 112 ? 1 : 0); // forms completed or in their last bar
+            if (through < INTRO_PASSES && (formPass < INTRO_MIN_PASSES || lvl < 2)) return 'intro';
+        }
+        return (HAS_CRITICAL && lvl >= 4) ? 'critical' : 'battle';
+    }
+
     function applyIntensity(lvl) {
         intensity = lvl;
         pendingLevel = 0;
@@ -222,8 +270,13 @@ const Music = (function () {
     function playStep(time, step) {
         if (mode !== 'play' || !ready) return;
         try {
-            // Layer changes land on bar lines; boss entries are applied at once.
+            curStep = step;
+            // Layer and section changes land on bar lines; boss entries are applied at once.
             let landed = 0; // an up-shift landing on this downbeat
+            let secLanded = false; // a section change landing on this bar line
+            if (step % 16 === 0 && pendingSection && pendingSection !== section) {
+                section = pendingSection; pendingSection = ''; secLanded = true;
+            }
             if (step % 16 === 0 && pendingLevel && pendingLevel !== intensity) {
                 landed = pendingLevel - intensity;
                 applyIntensity(pendingLevel);
@@ -232,19 +285,25 @@ const Music = (function () {
             if (step === 127) formPass++;
             const lvl = intensity;
             const od = gameState.overdriveTimer > 0;
-            const ch = chordData[(bossActive ? FORM_BOSS : FORM_NORMAL)[bar]];
-            const rising = pendingLevel > intensity; // an up-shift is waiting for the next bar line
+            const boss = section === 'boss';
+            const form = { intro: FORM_INTRO, battle: FORM_NORMAL, critical: FORM_CRITICAL, boss: FORM_BOSS }[section];
+            const ch = chordData[form[bar]];
+            // An up-shift or an incoming section is waiting for the next bar line
+            const rising = pendingLevel > intensity || (!!pendingSection && pendingSection !== section);
+            const lead = { intro: LEAD_INTRO, battle: null, critical: LEAD_CRITICAL, boss: LEAD_BOSS }[section];
 
             // Alternate passes answer the first half: lead out (overdrive and
             // full intensity keep it), arp mirrored.
-            const answer = !LEGACY_ARR && formPass % 2 === 1 && bar < 4 && !bossActive && lvl < 4;
+            const answer = !LEGACY_ARR && formPass % 2 === 1 && bar < 4 && !boss && lvl < 4;
 
-            // Lead: written A/B melodies from level 2, boss riff under the boss;
-            // overdrive powerup screams +12.
-            if (lvl >= 2 && !(answer && !od)) {
-                const map = bossActive ? LEAD_BOSS : (bar < 4 ? LEAD_A : LEAD_B);
-                const note = (od ? map.hi : map.lo)[bossActive ? step % 32 : step % 64];
-                if (note) leadSynth.triggerAttackRelease(note, '8n', time, 0.55);
+            // Lead: written A/B melodies from level 2, boss riff under the boss,
+            // section melodies; the opening carries its tune even when calm.
+            // Overdrive powerup screams +12.
+            if ((lvl >= 2 || section === 'intro') && !(answer && !od)) {
+                const map = lead || (bar < 4 ? LEAD_A : LEAD_B);
+                const half = map.A ? (bar < 4 ? map.A : map.B) : map;
+                const note = (od ? half.hi : half.lo)[boss ? step % 32 : step % 64];
+                if (note) leadSynth.triggerAttackRelease(note, '8n', time, section === 'intro' ? 0.45 : 0.55);
             }
             // Arp: NES fake-chord trick — pulse cycling chord tones.
             // 8th notes when calm, 16ths from level 2.
@@ -269,8 +328,8 @@ const Music = (function () {
             } else if (lvl >= 2 && bar === 7 && s >= 12) {
                 snare.triggerAttackRelease('16n', time, 0.3 + (s - 12) * 0.15);
             }
-            // Accent the downbeat an up-shift lands on, and a boss entry.
-            if (!LEGACY_ARR && (landed > 0 || (bossActive && !lastBoss))) {
+            // Accent the downbeat an up-shift or a section change lands on, and a boss entry.
+            if (!LEGACY_ARR && (landed > 0 || secLanded || (boss && !lastBoss))) {
                 snare.triggerAttackRelease('8n', time, 0.95);
                 if (!(lvl >= 2 && s === 0)) kick.triggerAttackRelease('A1', '8n', time, 1);
                 stats.accents++;
@@ -278,7 +337,7 @@ const Music = (function () {
             if (lvl >= 3) hat.triggerAttackRelease('64n', time, s % 2 === 1 ? 0.6 : 0.35);
             else if (lvl >= 2 && s % 2 === 0) hat.triggerAttackRelease('64n', time, s % 4 === 2 ? 0.5 : 0.3);
             else if (lvl >= 1 && (s === 2 || s === 6 || s === 10 || s === 14)) hat.triggerAttackRelease('64n', time, 0.3);
-            lastBoss = bossActive;
+            lastBoss = boss;
         } catch (e) {}
     }
 
@@ -358,6 +417,8 @@ const Music = (function () {
                     intensity = 0;
                     pendingLevel = 0;
                     bossActive = false; lastBoss = false; formPass = 0;
+                    section = HAS_INTRO ? 'intro' : 'battle';
+                    pendingSection = ''; secTarget = ''; secCount = 0;
                     stats.fills = 0; stats.accents = 0;
                     Tone.getTransport().bpm.value = LEVEL_BPM[1];
                     applyIntensity(1);
@@ -379,11 +440,27 @@ const Music = (function () {
                 // it is — the battle is frozen, so don't re-score it.
                 const held = gameState.isPaused || hiddenAway;
                 masterVol.volume.rampTo(held ? PAUSE_DUCK_DB : MASTER_DB, 0.5);
-                if (held) { pendingTarget = 0; pendingCount = 0; return; }
+                if (held) { pendingTarget = 0; pendingCount = 0; secTarget = ''; secCount = 0; return; }
                 const target = computeTargetIntensity();
+                const tSection = computeTargetSection(target);
+                // Dreadnought entry: skip hysteresis and quantization, hit now.
+                if (target === 4 && bossActive) {
+                    applyIntensity(4); pendingTarget = 0; pendingCount = 0;
+                    section = 'boss'; pendingSection = ''; secTarget = ''; secCount = 0; return;
+                }
+                // Section: 2 agreeing polls to change; leaving 'critical' needs a
+                // sustained calm so the harmony can't flip on a single poll.
+                if (tSection !== section) {
+                    // Scenes off: v3 behaviour — the harmony tracks the boss flag step for step.
+                    if (!SCENES) { section = tSection; pendingSection = ''; secTarget = ''; secCount = 0; }
+                    else if (tSection === secTarget) {
+                        if (++secCount >= (section === 'critical' ? CRITICAL_HOLD : 2)) {
+                            secCount = 0; secTarget = ''; pendingSection = tSection;
+                        }
+                    } else { secTarget = tSection; secCount = 1; }
+                } else { secTarget = ''; secCount = 0; pendingSection = ''; }
+                // Level: 2 agreeing polls, then on the next bar line.
                 if (target !== intensity) {
-                    // Dreadnought entry: skip hysteresis and quantization, hit now.
-                    if (target === 4 && bossActive) { applyIntensity(4); pendingTarget = 0; pendingCount = 0; return; }
                     if (target === pendingTarget) {
                         if (++pendingCount >= 2) { pendingCount = 0; pendingTarget = 0; pendingLevel = target; }
                     } else { pendingTarget = target; pendingCount = 1; }
@@ -413,6 +490,7 @@ const Music = (function () {
         _state() {
             return {
                 ready, started, mode, intensity, pendingLevel, boss: bossActive,
+                section, pendingSection, scenes: SCENES ? [...SCENE_SET] : [],
                 pass: formPass, fills: stats.fills, accents: stats.accents, legacyArr: LEGACY_ARR,
                 bpm: ready ? Tone.getTransport().bpm.value : 0,
                 cc: !!screenTracks, track: currentTrack,
