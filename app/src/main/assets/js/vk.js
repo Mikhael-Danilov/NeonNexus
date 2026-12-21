@@ -41,6 +41,14 @@ var NNRU = {
     'START GAME': 'НАЧАТЬ ИГРУ',
     '✕ DISABLE ADS': '✕ ОТКЛЮЧИТЬ РЕКЛАМУ',
     'NEON NEXUS<br>DEFEND THE MOTHERSHIP': 'NEON NEXUS<br>ЗАЩИТИ ФЛАГМАН',
+    // start screen: run setup (text is set from ui.js applySetup via T())
+    'NEON NEXUS<br>NO MOTHERSHIP': 'NEON NEXUS<br>БЕЗ ФЛАГМАНА',
+    'DIFFICULTY': 'СЛОЖНОСТЬ',
+    'NORMAL': 'ОБЫЧНО',
+    'HARD': 'СЛОЖНО',
+    'MOTHERSHIP': 'ФЛАГМАН',
+    'DEFEND': 'ЗАЩИТА',
+    'SOLO': 'СОЛО',
     // in-game HUD
     '⌂ MENU': '⌂ МЕНЮ',
     'EXIT?': 'ВЫЙТИ?',

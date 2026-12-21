@@ -11,6 +11,9 @@ let soundMuted = (function () {
 function applySoundMute() {
     if (typeof Tone !== 'undefined') Tone.Destination.mute = soundMuted;
 }
+// Apply the saved preference now, not at first init: anything that starts the
+// audio context later (SFX, music.js) must find the master already muted.
+applySoundMute();
 
 async function initAudio() {
     if (audioInitialized || typeof Tone === 'undefined') return;
@@ -59,6 +62,9 @@ const SFX = {
         soundMuted = !!muted;
         try { localStorage.setItem('neonNexusSound', muted ? '1' : '0'); } catch (e) {}
         applySoundMute();
+        // music.js plays its screen loops on <audio> elements outside Tone's
+        // master — let them follow the toggle
+        window.dispatchEvent(new CustomEvent('nn-sound-change'));
         if (!fromSync && window.VKSync) VKSync.pushSoon();
     },
     isMuted: () => soundMuted

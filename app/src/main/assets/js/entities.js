@@ -84,7 +84,7 @@ function damageEnemy(enemy, damage) {
 }
 
 function damageMothership(amount) {
-    if (gameState.isGameOver) return;
+    if (gameState.isGameOver || !gameState.hasMothership) return;
     gameState.mothershipHealth -= amount;
     SFX.baseHit();
     updateMothershipUI();
@@ -124,7 +124,7 @@ function spawnSpecificEnemy(typeKey, x, y, initialVelocity) {
     
     const distToPlayer = Math.hypot(x - playerEntity.Position.x, y - playerEntity.Position.y);
     const distToBase = Math.hypot(x, y);
-    const targetType = (distToBase < distToPlayer || Math.random() < 0.3) ? 'mothership' : 'player';
+    const targetType = gameState.hasMothership && (distToBase < distToPlayer || Math.random() < 0.3) ? 'mothership' : 'player';
     
     EntityManager.addComponent(e, 'Enemy', {
         type: typeKey, hp: typeDef.hp, maxHp: typeDef.hp, speed: typeDef.speed * gameState.difficultyMultiplier,
@@ -172,6 +172,7 @@ function fireMothershipBullet(turret, targetEnemy) {
 
 function spawnPowerup(x, y) {
     const weights = { 'shield': 30, 'multiplier': 30, 'overdrive': 20, 'turret': 10, 'nuke': 10 };
+    if (!gameState.hasMothership) delete weights.turret; // nothing to mount it on
     const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
     let rand = Math.random() * totalWeight;
     let type = 'shield';

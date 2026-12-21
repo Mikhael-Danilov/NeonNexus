@@ -149,12 +149,11 @@ function initAssets() {
     scene.add(modeRing);
     crosshair = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
     scene.add(crosshair);
-    
-    addTurret();
 }
 
+// Starting turrets come from the run setup (ui.js applySetup).
 function addTurret() {
-    if (turrets.length >= CONFIG.MAX_TURRETS) return;
+    if (!gameState.hasMothership || turrets.length >= CONFIG.MAX_TURRETS) return;
     const turretMesh = new THREE.Mesh(SHAPES.turret, new THREE.MeshBasicMaterial({ color: 0xffffff }));
     turrets.push({ mesh: turretMesh, cooldown: Math.random() * CONFIG.TURRET_COOLDOWN });
     mothershipGroup.add(turretMesh);
