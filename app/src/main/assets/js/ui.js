@@ -116,17 +116,22 @@ function toggleMode() {
     updateModeVisuals();
 }
 
+// The run's table is chosen by setup: solo scores never touch the mothership
+// table that feeds VK cloud sync and the leaderboard.
 function addHighScore(score) {
-    gameState.highScores.push(score); gameState.highScores.sort((a, b) => b - a);
-    gameState.highScores = gameState.highScores.slice(0, 5);
-    localStorage.setItem('neonNexusHighScores', JSON.stringify(gameState.highScores));
+    const solo = !gameState.hasMothership;
+    const table = solo ? 'highScoresSolo' : 'highScores';
+    gameState[table] = gameState[table].concat(score).sort((a, b) => b - a).slice(0, 5);
+    localStorage.setItem(solo ? 'neonNexusHighScoresSolo' : 'neonNexusHighScores', JSON.stringify(gameState[table]));
     if (window.VKSync) VKSync.pushSoon();
     updateHighScoreUI();
 }
 function updateHighScoreUI() {
-    const topScore = gameState.highScores.length > 0 ? gameState.highScores[0] : 0;
+    const table = gameState.hasMothership ? gameState.highScores : gameState.highScoresSolo;
+    const title = document.querySelector('#highscore-table h3');
+    if (title) title.textContent = T(gameState.hasMothership ? 'TOP RUNS' : 'TOP SOLO RUNS');
     const list = document.getElementById('hs-list'); let html = '';
-    if (gameState.highScores.length > 0) { gameState.highScores.forEach((s, i) => { html += `<div class="hs-row"><span class="hs-rank">${i+1}.</span> <span class="hs-val">${s}</span></div>`; }); }
+    if (table.length > 0) { table.forEach((s, i) => { html += `<div class="hs-row"><span class="hs-rank">${i+1}.</span> <span class="hs-val">${s}</span></div>`; }); }
     else { html = `<div style="text-align:center; color:#aaa;">${T('No scores yet')}</div>`; }
     if(list) list.innerHTML = html;
 }

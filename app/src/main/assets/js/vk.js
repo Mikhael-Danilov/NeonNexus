@@ -61,6 +61,7 @@ var NNRU = {
     'CORE DESTROYED': 'ЯДРО УНИЧТОЖЕНО',
     'MOTHERSHIP DESTROYED': 'ФЛАГМАН УНИЧТОЖЕН',
     'TOP RUNS': 'РЕКОРДЫ',
+    'TOP SOLO RUNS': 'РЕКОРДЫ СОЛО',
     'PLAY AGAIN': 'ИГРАТЬ СНОВА',
     'No scores yet': 'Пока нет рекордов',
     // unlock toast
@@ -109,8 +110,7 @@ function T(s) { return (NN_IN_VK && NNRU[s]) || s; }
     // vertical MOTHERSHIP label -> ФЛАГМАН
     const msLabel = document.getElementById('mothership-label');
     if (msLabel) msLabel.innerHTML = '<span>Ф</span><span>Л</span><span>А</span><span>Г</span><span>М</span><span>А</span><span>Н</span>';
-    const hsTitle = document.querySelector('#highscore-table h3');
-    if (hsTitle) hsTitle.textContent = T('TOP RUNS');
+    // the high-score table title is mode-dependent — ui.js updateHighScoreUI owns it
 
     // control hints, applied row by row ([tag, description])
     const hints = [
